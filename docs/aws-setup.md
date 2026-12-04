@@ -67,8 +67,3 @@ The reason was `The server encountered an internal error`: a temporary error on 
 **Fix:** a second sync. Syncs are **incremental**, so only the failed files were processed again. 7 of 8 were indexed.
 
 > Each time a PDF is added, changed or deleted in S3, the data source must be synced again.
-
-## Next missions
-- **Mission 2:** Lambda (Python, boto3) calling `RetrieveAndGenerate` with the prompt in [`prompts.md`](prompts.md).
-- **Mission 3:** API Gateway (CORS, throttling, quota) + static page on S3 + CloudFront.
-- **Mission 4:** Guardrails, tests with students, demo.
