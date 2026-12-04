@@ -1,0 +1,27 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "QueryPfeMatchKnowledgeBase",
+      "Effect": "Allow",
+      "Action": ["bedrock:Retrieve", "bedrock:RetrieveAndGenerate"],
+      "Resource": "arn:aws:bedrock:us-east-1:<account-id>:knowledge-base/<kb-id>"
+    },
+    {
+      "Sid": "RetrieveAndGenerateNoResource",
+      "Effect": "Allow",
+      "Action": "bedrock:RetrieveAndGenerate",
+      "Resource": "*"
+    },
+    {
+      "Sid": "InvokeNova2Lite",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:GetInferenceProfile"],
+      "Resource": [
+        "arn:aws:bedrock:us-east-1:<account-id>:inference-profile/global.amazon.nova-2-lite*",
+        "arn:aws:bedrock:*::foundation-model/amazon.nova-2-lite*",
+        "arn:aws:bedrock:::foundation-model/amazon.nova-2-lite*"
+      ]
+    }
+  ]
+}

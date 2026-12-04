@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PFE Match : trouve ton sujet de PFE en quelques secondes</title>
+<meta name="description" content="Dépose ton CV : PFE Match lit les catalogues de PFE des entreprises et te propose les 5 sujets qui te correspondent, avec les compétences à travailler et une lettre de motivation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+  :root {
+    --door: #1340A8;        /* Sidi Bou Saïd door blue */
+    --door-deep: #0C2C78;
+    --ink: #0F1B33;
+    --muted: #55607A;
+    --lime: #FBFCFD;        /* whitewash */
+    --tint: #E8EEFA;
+    --line: #D7DEEC;
+    --zellige: #F2B705;     /* ceramic yellow, used for scores only */
+    --ok: #17714B; --ok-bg: #E3F3EB;
+    --warn: #8A5300; --warn-bg: #FDF0D6;
+    --err: #A8231B; --err-bg: #FCE9E7;
+    --display: "Bricolage Grotesque", system-ui, sans-serif;
+    --text: "Instrument Sans", system-ui, sans-serif;
+    --radius-lg: 18px; --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+  body { margin: 0; background: var(--lime); color: var(--ink); font: 400 17px/1.6 var(--text); }
+  a { color: var(--door); }
+  :focus-visible { outline: 3px solid var(--zellige); outline-offset: 2px; border-radius: 4px; }
+  .wrap { width: min(1140px, 100% - 40px); margin-inline: auto; }
+  h1, h2, h3 { font-family: var(--display); line-height: 1.08; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(30px, 4vw, 44px); font-weight: 700; max-width: 22ch; }
+  .lead { color: var(--muted); font-size: 19px; max-width: 60ch; }
+  section.block { padding: 96px 0; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 16px; top: 16px; background: #fff; padding: 8px 12px; z-index: 10; }
+
+  /* Navigation */
+  .nav { position: sticky; top: 0; z-index: 5; background: rgba(251,252,253,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+  .brand { font: 800 22px var(--display); color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--door); position: relative; }
+  .brand-mark::after { content: ""; position: absolute; inset: 7px; border-radius: 50% 50% 2px 2px; background: var(--lime); }
+  .nav-links { display: flex; align-items: center; gap: 26px; }
+  .nav-links a { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; }
+  .nav-links a:hover { color: var(--door); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 16px var(--text); border: 0; border-radius: 999px; padding: 12px 22px; cursor: pointer; text-decoration: none; transition: background .15s; }
+  .btn-primary { background: var(--door); color: #fff; }
+  .btn-primary:hover { background: var(--door-deep); }
+  .btn-ghost { background: transparent; color: var(--door); box-shadow: inset 0 0 0 1.5px var(--door); }
+  .btn-ghost:hover { background: var(--tint); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .nav .btn { padding: 9px 18px; font-size: 15px; }
+
+  /* Hero */
+  .hero { padding: 64px 0 80px; position: relative; overflow: hidden; }
+  .hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .hero h1 { font-size: clamp(44px, 6.4vw, 80px); font-weight: 800; color: var(--door); }
+  .hero h1 span { display: block; color: var(--ink); }
+  .hero .lead { margin: 24px 0 28px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 28px; margin: 0; padding: 0; list-style: none; }
+  .facts b { display: block; font: 700 28px var(--display); color: var(--ink); }
+  .facts span { color: var(--muted); font-size: 14px; }
+
+  .tool-stage { position: relative; padding: 28px; border-radius: 28px;
+    background-color: var(--door);
+    background-image:
+      radial-gradient(circle at 50% 50%, transparent 38%, rgba(255,255,255,.10) 39%, rgba(255,255,255,.10) 41%, transparent 42%),
+      conic-gradient(from 45deg, rgba(255,255,255,.07) 0 25%, transparent 0 50%, rgba(255,255,255,.07) 0 75%, transparent 0);
+    background-size: 56px 56px, 56px 56px; }
+  .tool { background: #fff; border-radius: var(--radius-lg); padding: 24px; box-shadow: 0 24px 48px -24px rgba(12,44,120,.55); }
+  .tool h2 { font-size: 22px; margin-bottom: 4px; }
+  .tool p.hint { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  .drop { display: block; border: 2px dashed var(--line); border-radius: 14px; padding: 26px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--door); background: var(--tint); }
+  .drop strong { color: var(--door); }
+  .drop .formats { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .drop .file { display: block; font-size: 14px; color: var(--muted); margin-top: 6px; min-height: 1.4em; }
+  .drop .file.ok { color: var(--ok); font-weight: 500; }
+  #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .tool-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .tool-actions .btn-primary { flex: 1 1 200px; }
+  details.paste { margin-top: 14px; font-size: 15px; }
+  details.paste summary { cursor: pointer; color: var(--muted); }
+  textarea { width: 100%; min-height: 130px; margin-top: 8px; padding: 12px; font: 15px/1.5 var(--text); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-sm); resize: vertical; }
+  .status { margin-top: 12px; font-size: 15px; color: var(--muted); min-height: 1.5em; }
+  .alert { margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--err-bg); color: var(--err); font-size: 15px; }
+  .privacy-note { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+
+  /* Progress while waiting */
+  .progress { display: none; margin-top: 14px; }
+  .progress.on { display: block; }
+  .progress ol { list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--muted); }
+  .progress li { padding: 3px 0 3px 26px; position: relative; }
+  .progress li::before { content: ""; position: absolute; left: 4px; top: 10px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); }
+  .progress li.active { color: var(--ink); font-weight: 500; }
+  .progress li.active::before { border-color: var(--door); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .progress li.done::before { background: var(--door); border-color: var(--door); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  #results:empty { display: none; }
+  #results { padding: 8px 0 88px; scroll-margin-top: 80px; }
+  .results-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; }
+  .results-head h2 { font-size: 32px; }
+  .profile { font-size: 15px; color: var(--muted); max-width: 640px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { font-size: 13px; padding: 3px 11px; border-radius: 999px; background: var(--tint); color: var(--door-deep); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.miss { background: var(--warn-bg); color: var(--warn); }
+  .topic { display: grid; grid-template-columns: 88px 1fr; gap: 22px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; margin-top: 14px;
+           opacity: 0; transform: translateY(8px); animation: rise .45s ease forwards; }
+  .topic:first-of-type { border-color: var(--door); box-shadow: 0 0 0 1px var(--door); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .score { --p: 0; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
+           background: conic-gradient(var(--zellige) calc(var(--p) * 1%), var(--tint) 0); }
+  .score div { width: 70px; height: 70px; border-radius: 50%; background: #fff; display: grid; place-items: center; text-align: center; line-height: 1.1; }
+  .score b { font: 700 22px var(--display); }
+  .score small { display: block; font-size: 11px; color: var(--muted); }
+  .topic h3 { font-size: 22px; font-weight: 700; }
+  .company { color: var(--door); font-weight: 600; margin-top: 4px; }
+  .why { margin: 10px 0 0; }
+  .skills { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+  .skills h4 { margin: 0; font: 600 14px var(--text); color: var(--muted); }
+  .apply { margin-top: 14px; font-size: 15px; word-break: break-word; }
+  .topic-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .source { font-size: 13px; color: var(--muted); }
+  .topic-foot .btn { padding: 9px 16px; font-size: 15px; }
+  .letter textarea { min-height: 240px; margin-top: 14px; }
+  .letter .row { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .empty { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 28px; }
+
+  /* Before / after */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 40px; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: #fff; }
+  .compare > div { padding: 32px; }
+  .compare > div + div { background: var(--tint); }
+  .compare h3 { font-size: 22px; margin-bottom: 14px; }
+  .compare ul { margin: 0; padding-left: 20px; }
+  .compare li { margin: 8px 0; }
+
+  /* Steps (real sequence) */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin: 44px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; border-top: 3px solid var(--door); padding-top: 18px; }
+  .steps li::before { content: counter(step); font: 800 44px var(--display); color: var(--door); display: block; line-height: 1; margin-bottom: 12px; }
+  .steps h3 { font-size: 21px; margin-bottom: 8px; }
+  .steps p { margin: 0; color: var(--muted); }
+
+  /* Under the hood */
+  .hood { background: var(--ink); color: #E9EDF7; }
+  .hood h2 { color: #fff; }
+  .hood .lead { color: #AEB8D0; }
+  .hood figure { margin: 40px 0 0; background: #fff; border-radius: var(--radius-lg); padding: 16px; }
+  .hood figure img { display: block; width: 100%; height: auto; }
+  .hood figcaption { color: var(--muted); font-size: 14px; padding: 10px 4px 0; }
+  .decisions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 48px; margin-top: 48px; }
+  .decisions h3 { font-size: 20px; color: #fff; margin-bottom: 6px; }
+  .decisions p { margin: 0; color: #AEB8D0; }
+  .stack { margin-top: 44px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .stack span { border: 1px solid #34425F; border-radius: 999px; padding: 4px 12px; font-size: 14px; color: #D6DDEE; }
+  .hood .btn-ghost { color: #fff; box-shadow: inset 0 0 0 1.5px #fff; margin-top: 36px; }
+  .hood .btn-ghost:hover { background: rgba(255,255,255,.08); }
+
+  /* Trust + FAQ */
+  .trust { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 40px; }
+  .trust h3 { font-size: 20px; margin-bottom: 6px; }
+  .trust p { margin: 0; color: var(--muted); }
+  .faq { max-width: 760px; margin-top: 32px; }
+  .faq details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+  .faq summary { cursor: pointer; font: 600 19px var(--display); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--door); font-size: 24px; line-height: 1; }
+  .faq details[open] summary::after { content: "−"; }
+  .faq p { margin: 10px 0 0; color: var(--muted); }
+
+  .cta-band { background: var(--door); color: #fff; border-radius: 28px; padding: 56px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
+  .cta-band h2 { color: #fff; font-size: clamp(28px, 3.4vw, 38px); }
+  .cta-band .btn { background: #fff; color: var(--door); }
+  .cta-band .btn:hover { background: var(--tint); }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 48px; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+  footer p { margin: 0; max-width: 60ch; }
+
+  @media (max-width: 900px) {
+    .hero .wrap, .compare, .steps, .decisions, .trust { grid-template-columns: 1fr; }
+    .hero { padding-top: 40px; }
+    .nav-links a:not(.btn) { display: none; }
+    section.block { padding: 72px 0; }
+    .cta-band { padding: 36px 28px; }
+  }
+  @media (max-width: 560px) {
+    .topic { grid-template-columns: 1fr; }
+    .skills { grid-template-columns: 1fr; }
+    .tool-stage { padding: 14px; border-radius: 22px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#essayer">Aller à l'outil</a>
+
+<nav class="nav" aria-label="Navigation principale">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>PFE Match</a>
+    <div class="nav-links">
+      <a href="#comment">Comment ça marche</a>
+      <a href="#technique">Sous le capot</a>
+      <a href="#faq">Questions</a>
+      <a class="btn btn-primary" href="#essayer">Analyser mon CV</a>
+    </div>
+  </div>
+</nav>
+
+<main id="top">
+  <header class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Des centaines de sujets de PFE.<span>Les 5 faits pour toi.</span></h1>
+        <p class="lead">PFE Match lit à ta place les catalogues de PFE publiés par les entreprises, compare chaque sujet à ton CV et te dit pourquoi il te correspond, ce qu'il te manque et comment postuler.</p>
+        <ul class="facts">
+          <li id="fact-topics" hidden><b id="total-topics"></b><span>sujets de PFE</span></li>
+          <li><b>78</b><span>catalogues d'entreprises</span></li>
+                    <li><b>≈ 10 s</b><span>pour ton top 5</span></li>
+        </ul>
+      </div>
+
+      <div class="tool-stage" id="essayer">
+        <div class="tool">
+          <h2>Analyse ton CV</h2>
+          <p class="hint">Gratuit, sans inscription. Ton CV n'est pas enregistré.</p>
+
+          <label class="drop" id="drop" for="file">
+            <strong>Choisis ton CV</strong> ou glisse-le ici<span class="formats">PDF, Word (.docx), PNG ou JPG</span>
+            <span class="file" id="file-name" aria-live="polite"></span>
+          </label>
+          <input type="file" id="file" accept=".pdf,.docx,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg">
+
+          <details class="paste">
+            <summary>Pas de PDF ? Colle le texte de ton CV</summary>
+            <label for="cv-text" class="skip">Texte du CV</label>
+            <textarea id="cv-text" placeholder="Formation, compétences, projets, stages…"></textarea>
+          </details>
+
+          <div class="tool-actions">
+            <button class="btn btn-primary" id="go" disabled>Analyser mon CV</button>
+            <button class="btn btn-ghost" id="sample" type="button">Essayer avec un CV d'exemple</button>
+          </div>
+
+          <div class="progress" id="progress" aria-live="polite">
+            <ol>
+              <li data-step="0">Lecture de ton profil</li>
+              <li data-step="1">Recherche dans les 78 catalogues</li>
+              <li data-step="2">Sélection et explication des 5 meilleurs sujets</li>
+            </ol>
+          </div>
+          <div id="error" role="alert"></div>
+          <p class="privacy-note">Les résultats viennent uniquement des catalogues publiés par les entreprises. PFE Match recommande, tu décides.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section id="results" class="wrap" aria-live="polite"></section>
+
+  <section class="block" id="probleme">
+    <div class="wrap">
+      <h2>Trouver son PFE ne devrait pas prendre des semaines.</h2>
+      <p class="lead">Chaque année, les entreprises publient leurs sujets dans des PDF de 20 à 50 pages, éparpillés sur leurs sites, LinkedIn et les drives partagés entre étudiants.</p>
+      <div class="compare">
+        <div>
+          <h3>Sans PFE Match</h3>
+          <ul>
+            <li>Ouvrir des dizaines de PDF un par un.</li>
+            <li>Lire des centaines de sujets pour en garder quelques-uns.</li>
+            <li>Deviner si son profil a une chance.</li>
+            <li>Gâcher un de ses choix limités sur le mauvais sujet.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Avec PFE Match</h3>
+          <ul>
+            <li>Un seul dépôt de CV.</li>
+            <li>Les 5 sujets les plus proches de ton profil, avec un score.</li>
+            <li>Les compétences que tu as déjà, et celles à travailler.</li>
+            <li>Une lettre de motivation prête à personnaliser.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="comment" style="padding-top:0">
+    <div class="wrap">
+      <h2>Comment ça marche</h2>
+      <ol class="steps">
+        <li>
+          <h3>Tu déposes ton CV</h3>
+          <p>Le texte est lu directement dans ton navigateur. Seul le texte est envoyé, jamais le fichier.</p>
+        </li>
+        <li>
+          <h3>L'IA cherche par le sens</h3>
+          <p>Ton profil est comparé à chaque sujet des catalogues. « React » trouve aussi « développement front-end ».</p>
+        </li>
+        <li>
+          <h3>Tu reçois ton top 5</h3>
+          <p>Pour chaque sujet : pourquoi il te va, ce qu'il te manque, comment postuler et la source à vérifier.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block hood" id="technique">
+    <div class="wrap">
+      <h2>Sous le capot</h2>
+      <p class="lead">Une application 100 % serverless sur AWS, conçue et construite par un étudiant qui prépare la certification AWS Certified AI Practitioner.</p>
+      <figure>
+        <img src="https://raw.githubusercontent.com/kaabiamine/pfe-match/main/docs/architecture.png" alt="Architecture : CloudFront et S3 servent la page, API Gateway appelle Lambda, qui interroge une Knowledge Base Amazon Bedrock (Titan Embeddings, S3 Vectors) puis Amazon Nova." loading="lazy" width="1360" height="642">
+        <figcaption>Architecture de PFE Match sur AWS (région us-east-1).</figcaption>
+      </figure>
+      <div class="decisions">
+        <div>
+          <h3>RAG plutôt que fine-tuning</h3>
+          <p>Les catalogues changent chaque année. Avec une Knowledge Base Bedrock, ajouter un catalogue demande une synchronisation, pas un réentraînement, et chaque réponse cite sa source.</p>
+        </div>
+        <div>
+          <h3>Une recherche en deux temps</h3>
+          <p>Nova résume d'abord le CV en une requête ciblée, puis la recherche vectorielle trouve les 15 extraits les plus proches. Un CV entier noierait la recherche sous les détails.</p>
+        </div>
+        <div>
+          <h3>Le code compte, le modèle explique</h3>
+          <p>Les compétences manquantes sont calculées par le code, pas par le modèle : c'est déterministe et vérifiable. Le modèle se concentre sur ce qu'il fait bien, comprendre et rédiger.</p>
+        </div>
+        <div>
+          <h3>Un coût maîtrisé</h3>
+          <p>S3 Vectors au lieu d'OpenSearch Serverless, Nova 2 Lite au lieu d'un modèle plus lourd, limite de requêtes sur l'API et budget AWS : quelques centimes par mois au repos.</p>
+        </div>
+      </div>
+      <div class="stack" aria-label="Technologies utilisées">
+        <span>Amazon Bedrock Knowledge Bases</span><span>Amazon Nova 2 Lite</span><span>Titan Text Embeddings V2</span>
+        <span>Amazon S3 Vectors</span><span>AWS Lambda (Python)</span><span>Amazon API Gateway</span>
+        <span>Amazon CloudFront</span><span>Amazon S3</span><span>IAM (moindre privilège)</span>
+      </div>
+      <a class="btn btn-ghost" href="https://github.com/kaabiamine/pfe-match" target="_blank" rel="noopener">Voir le code et la documentation sur GitHub</a>
+    </div>
+  </section>
+
+  <section class="block" id="confiance">
+    <div class="wrap">
+      <h2>Une IA qui ne t'invente rien</h2>
+      <div class="trust">
+        <div>
+          <h3>Ton CV reste à toi</h3>
+          <p>Il est analysé puis oublié. Rien n'est stocké, et le PDF ne quitte jamais ton navigateur.</p>
+        </div>
+        <div>
+          <h3>Des réponses sourcées</h3>
+          <p>Chaque sujet indique le catalogue d'où il vient. Si aucun sujet ne correspond, PFE Match te le dit au lieu d'en inventer un.</p>
+        </div>
+        <div>
+          <h3>Tu restes aux commandes</h3>
+          <p>Le score est une aide au choix, pas une décision. Vérifie toujours le sujet dans le catalogue avant de postuler.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="faq" style="padding-top:0">
+    <div class="wrap">
+      <h2>Questions fréquentes</h2>
+      <div class="faq">
+        <details>
+          <summary>Est-ce que c'est gratuit ?</summary>
+          <p>Oui. PFE Match est un projet étudiant open source, sans inscription ni publicité.</p>
+        </details>
+        <details>
+          <summary>Quels catalogues sont inclus ?</summary>
+          <p>78 catalogues de PFE 2026–2027 publiés publiquement par des entreprises<span id="faq-topics"></span>. Les catalogues scannés (images sans texte) ne sont pas encore pris en charge.</p>
+        </details>
+        <details>
+          <summary>Quels formats de CV sont acceptés ?</summary>
+          <p>PDF, Word (.docx), PNG et JPG. Les PDF scannés et les photos de CV sont lus par l'IA : vérifie que l'image est nette et bien éclairée. Les anciens fichiers Word (.doc) ne sont pas lus : enregistre-les en .docx ou en PDF.</p>
+        </details>
+        <details>
+          <summary>Est-ce que PFE Match postule à ma place ?</summary>
+          <p>Non. Il te propose des sujets et un brouillon de lettre de motivation. C'est toi qui relis, personnalises et envoies ta candidature.</p>
+        </details>
+        <details>
+          <summary>PFE Match est-il lié aux entreprises citées ?</summary>
+          <p>Non. Les sujets proviennent de catalogues publics. Les entreprises restent seules responsables de leurs offres et de leur processus de recrutement.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" style="padding-bottom:96px">
+    <div class="cta-band">
+      <h2>Ton top 5 est à un CV d'ici.</h2>
+      <a class="btn" href="#essayer">Analyser mon CV</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>PFE Match, conçu et développé par <strong>Amine Kaabi</strong>. Projet étudiant open source, non affilié aux entreprises dont les catalogues sont cités.</p>
+    <p><a href="https://github.com/kaabiamine/pfe-match" target="_blank" rel="noopener">Code source sur GitHub</a></p>
+  </div>
+</footer>
+
+<script>
+const API_URL = "https://fy262u4dn0.execute-api.us-east-1.amazonaws.com/match";
+const MIN_CHARS = 200;
+const SAMPLE_CV = "Sarra Ben Ali (CV fictif). Élève ingénieure en informatique, option Data Science, Tunis. " +
+  "Objectif : stage de PFE de 6 mois en intelligence artificielle, NLP ou MLOps, pour concevoir et déployer un modèle en production. " +
+  "Formation : cycle ingénieur en informatique, option Data Science (2024-2027) ; classes préparatoires MP (2022-2024). " +
+  "Compétences : Python, SQL, Java, JavaScript ; Pandas, NumPy, Scikit-learn, PyTorch, Hugging Face Transformers ; " +
+  "NLP : BERT, embeddings, classification de texte, RAG (LangChain) ; MLOps : Docker, Git, GitHub Actions, FastAPI, MLflow ; " +
+  "PostgreSQL, MongoDB ; AWS (S3, Lambda, Bedrock), AWS Certified AI Practitioner en préparation. " +
+  "Expérience : stage d'été développeuse data dans une startup fintech (2026) : modèle de détection de fraude (Scikit-learn, XGBoost) " +
+  "sur 200 000 transactions, API REST FastAPI conteneurisée avec Docker, suivi des expériences avec MLflow. " +
+  "Projets : analyse de sentiments d'avis clients en français et en arabe tunisien (fine-tuning de BERT) ; " +
+  "chatbot RAG sur des documents universitaires (LangChain, FAISS) ; classification de radiographies avec un CNN (PyTorch). " +
+  "Langues : arabe, français, anglais (B2).";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const $ = (id) => document.getElementById(id);
+let cvText = "";
+let cvImage = null;            // { data: base64, format: "jpeg" | "png" }
+const MAX_SIDE = 2000;         // px, keeps images readable and light
+let progressTimer = null;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function linkify(text) {
+  return escapeHtml(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+}
+function showError(message) {
+  $("error").innerHTML = message ? `<div class="alert">${escapeHtml(message)}</div>` : "";
+}
+function currentCv() { return cvText || $("cv-text").value.trim(); }
+function cvPayload() { return cvImage && !currentCv() ? { cv_image: cvImage.data, image_format: cvImage.format } : { cv_text: currentCv() }; }
+function updateButton() { $("go").disabled = !cvImage && currentCv().length < MIN_CHARS; }
+
+function canvasToJpeg(canvas) {
+  return { data: canvas.toDataURL("image/jpeg", 0.85).split(",")[1], format: "jpeg" };
+}
+
+async function imageFileToJpeg(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvasToJpeg(canvas);
+}
+
+async function scannedPdfToJpeg(file) {
+  // Renders the first 2 pages one under the other, for a scanned CV
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  for (let i = 1; i <= Math.min(2, pdf.numPages); i++) {
+    const page = await pdf.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(2, MAX_SIDE / 2 / base.height) });
+    const c = document.createElement("canvas");
+    c.width = viewport.width; c.height = viewport.height;
+    await page.render({ canvasContext: c.getContext("2d"), viewport }).promise;
+    pages.push(c);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(...pages.map((c) => c.width));
+  canvas.height = pages.reduce((h, c) => h + c.height, 0);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let y = 0;
+  for (const c of pages) { ctx.drawImage(c, 0, y); y += c.height; }
+  return canvasToJpeg(canvas);
+}
+
+async function readDocx(file) {
+  const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+  return result.value.replace(/\s+/g, " ").trim();
+}
+
+async function readPdf(file) {
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const content = await (await pdf.getPage(i)).getTextContent();
+    pages.push(content.items.map((item) => item.str).join(" "));
+  }
+  return pages.join("\n").replace(/\s+/g, " ").trim();
+}
+
+class UserError extends Error {}
+
+async function loadFile(file) {
+  showError("");
+  const label = $("file-name");
+  label.classList.remove("ok");
+  if (!file) return;
+  cvText = ""; cvImage = null;
+  const name = file.name.toLowerCase();
+  label.textContent = `Lecture de ${file.name}…`;
+  try {
+    if (name.endsWith(".pdf")) {
+      cvText = await readPdf(file);
+      if (cvText.length < MIN_CHARS) {        // scanned PDF: let the AI read the image
+        cvText = "";
+        cvImage = await scannedPdfToJpeg(file);
+      }
+    } else if (name.endsWith(".docx")) {
+      cvText = await readDocx(file);
+    } else if (/\.(png|jpe?g)$/.test(name)) {
+      cvImage = await imageFileToJpeg(file);
+    } else if (name.endsWith(".doc")) {
+      throw new UserError("Les anciens fichiers Word (.doc) ne sont pas lus. Enregistre ton CV en .docx ou en PDF.");
+    } else {
+      throw new UserError("Format non pris en charge. Choisis un CV en PDF, Word (.docx), PNG ou JPG.");
+    }
+    if (cvImage && cvImage.data.length * 0.75 > 3_400_000) {
+      cvImage = null;
+      throw new UserError("Cette image est trop lourde. Réduis-la ou exporte ton CV en PDF.");
+    }
+    if (!cvImage && cvText.length < MIN_CHARS) {
+      cvText = "";
+      throw new UserError("Ce fichier contient trop peu de texte. Vérifie qu'il s'agit bien de ton CV, ou colle son texte.");
+    }
+  } catch (e) {
+    cvText = ""; cvImage = null;
+    showError(e instanceof UserError ? e.message : "Ce fichier n'a pas pu être lu. Colle le texte de ton CV à la place.");
+  }
+  if (cvText) label.textContent = `${file.name} lu (${cvText.length} caractères)`;
+  else if (cvImage) label.textContent = `${file.name} prêt : l'IA lira l'image`;
+  else label.textContent = file.name;
+  label.classList.toggle("ok", Boolean(cvText || cvImage));
+  updateButton();
+}
+
+async function callApi(payload) {
+  let response;
+  try {
+    response = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  } catch {
+    throw new Error("Impossible de joindre le service. Vérifie ta connexion et réessaie.");
+  }
+  if (response.status === 429) throw new Error("Beaucoup de demandes en ce moment. Réessaie dans quelques secondes.");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Le service n'a pas pu répondre. Réessaie dans un instant.");
+  return data;
+}
+
+function startProgress() {
+  const items = [...document.querySelectorAll("#progress li")];
+  items.forEach((li) => li.className = "");
+  $("progress").classList.add("on");
+  let step = 0;
+  items[0].className = "active";
+  progressTimer = setInterval(() => {
+    if (step < items.length - 1) { items[step].className = "done"; step++; items[step].className = "active"; }
+  }, 3500);
+}
+function stopProgress() { clearInterval(progressTimer); $("progress").classList.remove("on"); }
+
+function chips(list, kind) {
+  return (list || []).map((s) => `<span class="chip ${kind}">${escapeHtml(s)}</span>`).join("");
+}
+
+function renderResults(data) {
+  const profile = data.profil || {};
+  const topics = data.sujets || [];
+  let html = `<div class="results-head">
+      <h2>${topics.length ? `Tes ${topics.length} sujets les plus proches` : "Aucun sujet trouvé"}</h2>
+      <div class="profile">Profil détecté<div class="chips">${chips(profile.competences, "")}</div></div>
+    </div>`;
+
+  if (!topics.length) {
+    html += `<div class="empty">Aucun sujet des catalogues ne correspond assez à ce CV. Ajoute tes compétences et tes projets en détail, puis relance l'analyse.</div>`;
+  }
+
+  topics.forEach((t, i) => {
+    const score = Math.max(0, Math.min(100, Number(t.match_score) || 0));
+    const missing = t.competences_manquantes || [];
+    const owned = (t.competences_demandees || []).filter((s) => !missing.includes(s));
+    html += `
+      <article class="topic" style="animation-delay:${i * 90}ms">
+        <div class="score" style="--p:${score}" role="img" aria-label="Correspondance ${score} %"><div><span><b>${score}%</b><small>match</small></span></div></div>
+        <div>
+          <h3>${escapeHtml(t.titre)}</h3>
+          <div class="company">${escapeHtml(t.entreprise)}</div>
+          <p class="why">${escapeHtml(t.pourquoi)}</p>
+          <div class="skills">
+            ${owned.length ? `<div><h4>Tu as déjà</h4><div class="chips">${chips(owned, "ok")}</div></div>` : ""}
+            ${missing.length ? `<div><h4>À travailler avant l'entretien</h4><div class="chips">${chips(missing, "miss")}</div></div>` : ""}
+          </div>
+          <div class="apply"><strong>Comment postuler :</strong> ${linkify(t.comment_postuler || "Non précisé dans le catalogue")}</div>
+          <div class="topic-foot">
+            <span class="source">Source : ${escapeHtml(t.source)}</span>
+            <button class="btn btn-ghost" data-index="${i}" type="button">Rédiger ma lettre de motivation</button>
+          </div>
+          <div class="letter" id="letter-${i}"></div>
+        </div>
+      </article>`;
+  });
+
+  $("results").innerHTML = html;
+  $("results").querySelectorAll("button[data-index]").forEach((btn) =>
+    btn.addEventListener("click", () => writeLetter(topics[btn.dataset.index], btn.dataset.index, btn)));
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function writeLetter(topic, index, button) {
+  const box = $(`letter-${index}`);
+  button.disabled = true;
+  button.textContent = "Rédaction en cours…";
+  try {
+    const data = await callApi({ action: "letter", cv_text: currentCv(), topic });
+    box.innerHTML = `<textarea aria-label="Lettre de motivation">${escapeHtml(data.lettre)}</textarea>
+      <div class="row"><button class="btn btn-ghost" type="button">Copier la lettre</button><span>Complète [Nom] et [Coordonnées] avant d'envoyer.</span></div>`;
+    const copy = box.querySelector("button");
+    copy.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(box.querySelector("textarea").value);
+      copy.textContent = "Lettre copiée";
+    });
+    button.textContent = "Lettre rédigée";
+  } catch (e) {
+    box.innerHTML = `<div class="alert">${escapeHtml(e.message)}</div>`;
+    button.disabled = false;
+    button.textContent = "Rédiger ma lettre de motivation";
+  }
+}
+
+async function findTopics() {
+  showError("");
+  $("results").innerHTML = "";
+  $("go").disabled = true;
+  $("sample").disabled = true;
+  startProgress();
+  try {
+    const data = await callApi(cvPayload());
+    if (data.cv_text && !currentCv()) { cvText = data.cv_text; cvImage = null; }
+    renderResults(data);
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    stopProgress();
+    $("sample").disabled = false;
+    updateButton();
+  }
+}
+
+$("file").addEventListener("change", (e) => loadFile(e.target.files[0]));
+$("cv-text").addEventListener("input", () => { if ($("cv-text").value.trim()) { cvText = ""; cvImage = null; } updateButton(); });
+$("go").addEventListener("click", findTopics);
+$("sample").addEventListener("click", () => {
+  cvText = ""; cvImage = null;
+  $("file-name").textContent = "";
+  $("cv-text").value = SAMPLE_CV;
+  document.querySelector("details.paste").open = true;
+  updateButton();
+  findTopics();
+});
+
+// Total number of topics, computed offline and published as stats.json
+fetch("stats.json", { cache: "no-cache" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((stats) => {
+    if (!stats || !stats.total_sujets) return;
+    const total = Number(stats.total_sujets).toLocaleString("fr-FR");
+    $("total-topics").textContent = total;
+    $("fact-topics").hidden = false;
+    $("faq-topics").textContent = `, soit ${total} sujets`;
+  })
+  .catch(() => {});
+
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+</script>
+</body>
+</html>

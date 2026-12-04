@@ -2,7 +2,9 @@
 
 **An AI assistant that reads the PFE catalogs of Tunisian companies for you, finds the final-year internship topics that fit your CV, and helps you apply.**
 
-> 🚧 Status: Mission 1 of 4 done (data + Knowledge Base). See [Documentation](#-documentation).
+### 🌐 [Try it live: d2h6phvyl37vxq.cloudfront.net](https://d2h6phvyl37vxq.cloudfront.net)
+
+> Click **"Essayer avec un CV d'exemple"** to test without a CV. 1,428 PFE topics from 78 company catalogs.
 
 ![Architecture](docs/architecture.png)
 
@@ -25,7 +27,7 @@ In Tunisia, every engineering, master's and bachelor's student has to complete a
 
 PFE Match is a web application that turns hours of manual searching into a few seconds:
 
-1. 📄 **The student uploads their CV** (PDF) on a static web page.
+1. 📄 **The student uploads their CV** (PDF, Word, PNG or JPG) on a static web page.
 2. 🔍 **The assistant searches every PFE catalog** for topics that match the student's profile, **by meaning, not just keywords** (for example, "React" matches "front-end web development").
 3. ⭐ **It returns the 5 best topics**, each with:
    - a **match score**,
@@ -62,7 +64,7 @@ The architecture is **100% serverless** on AWS.
 3. The student opens the site through **Amazon CloudFront**, which serves the static page from **Amazon S3**.
 4. The page sends the CV to **Amazon API Gateway** (`POST /match`), which invokes **AWS Lambda**.
 5. Lambda queries the **Knowledge Base**, which retrieves the topics closest to the CV by semantic similarity.
-6. Lambda sends the topics and the CV to **Amazon Nova 2 Lite**, protected by **Amazon Bedrock Guardrails**. The model ranks the topics, explains each match and drafts the cover letter.
+6. Lambda sends the topics and the CV to **Amazon Nova 2 Lite**. The model ranks the topics, explains each match and drafts the cover letter.
 7. The top 5 topics are returned to the page as JSON.
 
 | Component | Service |
@@ -73,7 +75,6 @@ The architecture is **100% serverless** on AWS.
 | Embeddings | Amazon Titan Text Embeddings V2 |
 | Vector store | Amazon S3 Vectors |
 | Ranking, explanations, cover letter | Amazon Nova 2 Lite |
-| Safety and privacy | Amazon Bedrock Guardrails |
 
 ---
 
@@ -83,14 +84,14 @@ The architecture is **100% serverless** on AWS.
 - **S3 Vectors instead of OpenSearch Serverless.** For a small number of documents, S3 Vectors costs far less and has no always-on compute.
 - **Nova 2 Lite instead of a frontier model.** Matching and explaining topics does not require the most powerful model. Nova 2 Lite offers the best quality/cost ratio for this task.
 - **Static page + API instead of a Python UI.** The front end is fully serverless and contains **no AWS credentials**. All the AI logic stays in Lambda.
-- **Guardrails on every request.** A CV contains personal data, so phone numbers, emails and addresses are masked before they reach the model.
+- **Privacy by design.** The CV is read in the browser and only its text is sent. Nothing is stored. Bedrock Guardrails (masking phone numbers, emails and addresses) is ready in the code and planned.
 
 ---
 
 ## 🔒 Responsible AI and privacy
 
 - CVs are **processed and not stored** after the analysis.
-- **Personal data is masked** by Bedrock Guardrails.
+- **Nothing is stored**: no database, no logs of CV content.
 - Answers are **grounded in the catalogs** (RAG), which limits hallucinations.
 - PFE Match **recommends; the student decides.**
 - Only **publicly published** catalogs are used.
@@ -102,20 +103,23 @@ The architecture is **100% serverless** on AWS.
 | Mission | Status | Docs |
 |---|---|---|
 | 1. Data + Knowledge Base | ✅ Done | [Data](docs/data.md) · [AWS setup](docs/aws-setup.md) · [Prompts](docs/prompts.md) |
-| 2. Lambda (CV → top 5 topics) | ⬜ To do | |
-| 3. API Gateway + web page | ⬜ To do | |
-| 4. Guardrails, tests, demo | ⬜ To do | |
+| 2. Lambda, API and website | ✅ Online | [Mission 2](docs/mission-2.md) |
+| Next: tests with students | 🔄 In progress | |
+
+Code: [`lambda/`](lambda) (backend) · [`web/`](web) (website) · [`scripts/`](scripts) (data quality check, topic count).
 
 ---
 
 ## 📊 Results
 
-**Mission 1 (data + Knowledge Base)**
+**Data, Knowledge Base and backend**
 
 | Metric | Value |
 |---|---|
 | Catalogs collected | 89 |
 | Catalogs uploaded / indexed | 79 (2,048 pages) / 78 |
+| PFE topics searchable | 1,428 |
+| Time to get the top 5 | 5 to 7 s |
 | Test questions (prompt v2) | 2 good, 2 partial, 0 wrong |
 | Invented topics in the "no match" test | 0 |
 
