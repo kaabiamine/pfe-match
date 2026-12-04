@@ -2,7 +2,7 @@
 
 **An AI assistant that reads the PFE catalogs of Tunisian companies for you, finds the final-year internship topics that fit your CV, and helps you apply.**
 
-> 🚧 Status: in progress. The sections marked *TODO* will be completed as the project is built and tested.
+> 🚧 Status: Mission 1 of 4 done (data + Knowledge Base). See [Documentation](#-documentation).
 
 ![Architecture](docs/architecture.png)
 
@@ -18,8 +18,6 @@ In Tunisia, every engineering, master's and bachelor's student has to complete a
 - **Competition is high.** Popular PFE offers receive many applications per position, so each application needs to be well targeted.
 
 **Who has this problem:** final-year students looking for their PFE, often while also handling their courses and exams.
-
-*TODO: add the results of the student survey (e.g. "X out of Y students spend more than Z hours searching").*
 
 ---
 
@@ -64,7 +62,7 @@ The architecture is **100% serverless** on AWS.
 3. The student opens the site through **Amazon CloudFront**, which serves the static page from **Amazon S3**.
 4. The page sends the CV to **Amazon API Gateway** (`POST /match`), which invokes **AWS Lambda**.
 5. Lambda queries the **Knowledge Base**, which retrieves the topics closest to the CV by semantic similarity.
-6. Lambda sends the topics and the CV to **Amazon Nova Lite**, protected by **Amazon Bedrock Guardrails**. The model ranks the topics, explains each match and drafts the cover letter.
+6. Lambda sends the topics and the CV to **Amazon Nova 2 Lite**, protected by **Amazon Bedrock Guardrails**. The model ranks the topics, explains each match and drafts the cover letter.
 7. The top 5 topics are returned to the page as JSON.
 
 | Component | Service |
@@ -74,7 +72,7 @@ The architecture is **100% serverless** on AWS.
 | Semantic search (RAG) | Amazon Bedrock Knowledge Bases |
 | Embeddings | Amazon Titan Text Embeddings V2 |
 | Vector store | Amazon S3 Vectors |
-| Ranking, explanations, cover letter | Amazon Nova Lite |
+| Ranking, explanations, cover letter | Amazon Nova 2 Lite |
 | Safety and privacy | Amazon Bedrock Guardrails |
 
 ---
@@ -83,7 +81,7 @@ The architecture is **100% serverless** on AWS.
 
 - **RAG instead of fine-tuning.** Catalogs change every year. With RAG, adding a new catalog only requires a sync, sources can be cited, and the cost stays very low. Fine-tuning would need retraining for every update.
 - **S3 Vectors instead of OpenSearch Serverless.** For a small number of documents, S3 Vectors costs far less and has no always-on compute.
-- **Nova Lite instead of a frontier model.** Matching and explaining topics does not require the most powerful model. Nova Lite offers the best quality/cost ratio for this task.
+- **Nova 2 Lite instead of a frontier model.** Matching and explaining topics does not require the most powerful model. Nova 2 Lite offers the best quality/cost ratio for this task.
 - **Static page + API instead of a Python UI.** The front end is fully serverless and contains **no AWS credentials**. All the AI logic stays in Lambda.
 - **Guardrails on every request.** A CV contains personal data, so phone numbers, emails and addresses are masked before they reach the model.
 
@@ -112,12 +110,20 @@ The architecture is **100% serverless** on AWS.
 
 ## 📊 Results
 
-*TODO: complete after testing.*
+**Mission 1 (data + Knowledge Base)**
 
-- Tested on **X CVs** and **X topics** from **X catalogs**.
-- **X %** of the suggested topics judged relevant by the students.
-- Average rating from **X student testers**: **X / 5**.
-- Average cost: **~X $** per CV analysis.
+| Metric | Value |
+|---|---|
+| Catalogs collected | 89 |
+| Catalogs uploaded / indexed | 79 (2,048 pages) / 78 |
+| Test questions (prompt v2) | 2 good, 2 partial, 0 wrong |
+| Invented topics in the "no match" test | 0 |
+
+Example (question: *"Quels sujets de PFE conviennent à un profil Python et machine learning ?"*):
+
+![Answer example](docs/images/10-test-answer-python-ml.png)
+
+Details: [prompts.md](docs/prompts.md#tests-prompt-v2).
 
 ---
 
@@ -140,4 +146,4 @@ The architecture is **100% serverless** on AWS.
 
 ## 👤 Author
 
-**Your name** · [LinkedIn](https://www.linkedin.com/) · AWS Certified AI Practitioner *(in progress)*
+**Amine Kaabi** · [GitHub](https://github.com/kaabiamine) · Preparing AWS Certified AI Practitioner
