@@ -1,0 +1,22 @@
+# Data (PFE catalogs are not redistributed)
+data/
+*.pdf
+*.zip
+pfe_check_report.csv
+
+# Secrets
+.env
+*.pem
+credentials*
+*.key
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
